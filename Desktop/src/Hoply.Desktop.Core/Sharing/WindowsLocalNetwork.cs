@@ -85,6 +85,21 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
         .Select(unicast => unicast.Address)
         .FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork && !IsLinkLocal(address));
 
+    public LocalNetworkCredentials? ReadSystemCredentials()
+    {
+        try
+        {
+            var configuration = CreateManager().GetCurrentAccessPointConfiguration();
+            return string.IsNullOrEmpty(configuration.Ssid) || configuration.Passphrase.Length < 8
+                ? null
+                : new LocalNetworkCredentials(configuration.Ssid, configuration.Passphrase);
+        }
+        catch (Exception exception) when (exception is LocalNetworkException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public void Dispose() => TurnOffAsync().GetAwaiter().GetResult();
 
     /// <summary>Comparte la conexión con internet de Windows; si no la detecta, la primera conexión activa.</summary>

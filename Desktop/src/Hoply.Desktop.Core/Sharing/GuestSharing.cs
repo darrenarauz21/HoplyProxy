@@ -39,6 +39,9 @@ public sealed class GuestSharing : IAsyncDisposable
 
     public bool IsSupported => _network.IsSupported;
 
+    /// <summary>Nombre y contraseña de la zona que el usuario ya usa en el sistema, para que sus equipos la reconozcan.</summary>
+    public LocalNetworkCredentials? ReadSystemCredentials() => _network.ReadSystemCredentials();
+
     public GuestSharingState State { get; private set; } = GuestSharingState.Off;
 
     public LocalNetworkCredentials? Credentials => _credentials;
