@@ -160,6 +160,28 @@
             </Grid>
           </Border>
 
+          <!-- Compartir con otros equipos: red Wi-Fi propia de la laptop. -->
+          <Border Classes="card compact">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path Classes="icon small" Data="{StaticResource Icon.WiFi}" />
+                <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Classes="strong" FontSize="12.5" Text="{l:T sharing.title}" />
+                  <TextBlock Classes="caption" Text="{Binding SharingHint}" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" MinWidth="0" OnContent="{x:Null}" OffContent="{x:Null}"
+                              IsChecked="{Binding ShareWithGuests}" IsEnabled="{Binding IsSharingSupported}"
+                              AutomationProperties.Name="{l:T sharing.title}" />
+              </Grid>
+              <StackPanel Spacing="3" IsVisible="{Binding ShowsSharingDetails}">
+                <Border Classes="divider" Margin="0,1,0,3" />
+                <SelectableTextBlock FontSize="12.5" FontFamily="{DynamicResource Tp.Mono}" Text="{Binding SharingNetworkText}" />
+                <SelectableTextBlock FontSize="12.5" FontFamily="{DynamicResource Tp.Mono}" Text="{Binding SharingPasswordText}" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding SharingStatusText}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
           <!-- Avanzado -->
           <Border Classes="card compact">
             <StackPanel IsEnabled="{Binding CanEdit}">

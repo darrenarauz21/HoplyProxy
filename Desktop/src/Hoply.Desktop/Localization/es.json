@@ -60,5 +60,15 @@
   "forward.refused": "El proxy no está iniciado en el iPhone, o usa otro puerto.",
   "forward.other": "No se pudo abrir la conexión con el iPhone.",
   "validation.port": "El puerto debe estar entre 1024 y 65535.",
-  "validation.host": "Escribe la IP del iPhone, por ejemplo 192.168.1.20."
+  "validation.host": "Escribe la IP del iPhone, por ejemplo 192.168.1.20.",
+  "sharing.title": "Compartir con otros equipos",
+  "sharing.hint": "La laptop crea su propia red Wi-Fi y reparte la conexión de Hoply.",
+  "sharing.unsupported": "Solo disponible en Windows por ahora.",
+  "sharing.waiting": "Se enciende al conectar.",
+  "sharing.starting": "Encendiendo la red Wi-Fi…",
+  "sharing.network": "Red: {0}",
+  "sharing.password": "Contraseña: {0}",
+  "sharing.proxy": "En cada equipo, proxy manual: {0}",
+  "sharing.guests": "Equipos usando la conexión: {0}",
+  "sharing.failed": "La tarjeta Wi-Fi no permite crear la red."
 }

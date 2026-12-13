@@ -3,6 +3,7 @@ using System.Net;
 using System.Windows.Input;
 using Avalonia.Threading;
 using Hoply.Desktop.Core.Connection;
+using Hoply.Desktop.Core.Sharing;
 using Hoply.Desktop.Core.Storage;
 using Hoply.Desktop.Core.SystemProxy;
 using Hoply.Desktop.Core.Usbmux;
@@ -28,6 +29,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private readonly IUsbmuxClient _usbmux;
     private readonly ISettingsStore _settingsStore;
     private readonly IDesktopShell _shell;
+    private readonly GuestSharing _sharing;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly RelayCommand _selectUsbCommand;
     private readonly RelayCommand _selectWiFiCommand;
@@ -40,6 +42,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private string _portText;
     private bool _configureSystemProxy;
     private bool _configureEnvironmentProxy;
+    private bool _shareWithGuests;
+    private LocalNetworkCredentials _guestCredentials;
+    private bool _sharingFailed;
     private StatusKind _statusKind;
     private string _statusTitle = string.Empty;
     private string? _statusDetail;
@@ -52,9 +57,11 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private bool _environmentProxyApplied;
     private bool _started;
 
-    public MainViewModel(PhoneConnection connection, IUsbmuxClient usbmux, ISettingsStore settingsStore, IDesktopShell shell)
+    public MainViewModel(
+        PhoneConnection connection, GuestSharing sharing, IUsbmuxClient usbmux, ISettingsStore settingsStore, IDesktopShell shell)
     {
         _connection = connection;
+        _sharing = sharing;
         _usbmux = usbmux;
         _settingsStore = settingsStore;
         _shell = shell;
@@ -66,6 +73,10 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _portText = settings.Port.ToString(CultureInfo.InvariantCulture);
         _configureSystemProxy = settings.ConfigureSystemProxy;
         _configureEnvironmentProxy = settings.ConfigureEnvironmentProxy;
+        _shareWithGuests = settings.ShareWithGuests && sharing.IsSupported;
+        _guestCredentials = string.IsNullOrEmpty(settings.GuestNetworkSsid) || settings.GuestNetworkPassphrase.Length < 8
+            ? LocalNetworkFactory.GenerateCredentials()
+            : new LocalNetworkCredentials(settings.GuestNetworkSsid, settings.GuestNetworkPassphrase);
 
         _selectUsbCommand = new RelayCommand(() => Mode = ConnectionMode.Usb, () => CanEdit);
         _selectWiFiCommand = new RelayCommand(() => Mode = ConnectionMode.WiFi, () => CanEdit);
@@ -78,6 +89,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _connection.StateChanged += (_, _) => Dispatcher.UIThread.Post(OnConnectionStateChanged);
         _connection.ForwardingFailed += (_, exception) => Dispatcher.UIThread.Post(() => OnForwardingFailed(exception));
         _connection.HealthChanged += (_, health) => Dispatcher.UIThread.Post(() => _ = OnHealthChangedAsync(health));
+        _sharing.Changed += (_, _) => Dispatcher.UIThread.Post(NotifySharingChanged);
         ShowIdleStatus();
     }
 
@@ -159,6 +171,50 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         Localizer.Get(IsEnvironmentProxySupported ? "environmentProxy.hint" : "environmentProxy.unsupported");
 
     public bool CanEditEnvironmentProxy => CanEdit && IsEnvironmentProxySupported;
+
+    public bool IsSharingSupported => _sharing.IsSupported;
+
+    public bool ShareWithGuests
+    {
+        get => _shareWithGuests;
+        set
+        {
+            if (!SetProperty(ref _shareWithGuests, value))
+            {
+                return;
+            }
+            SaveSettings();
+            _ = ApplySharingAsync();
+        }
+    }
+
+    public string SharingHint => Localizer.Get(IsSharingSupported ? "sharing.hint" : "sharing.unsupported");
+
+    /// <summary>Nombre, contraseña y proxy visibles en cuanto se activa, para poder preparar los equipos antes.</summary>
+    public bool ShowsSharingDetails => ShareWithGuests;
+
+    public string SharingNetworkText => Localizer.Format("sharing.network", _guestCredentials.Ssid);
+
+    public string SharingPasswordText => Localizer.Format("sharing.password", _guestCredentials.Passphrase);
+
+    public string SharingStatusText
+    {
+        get
+        {
+            if (_sharingFailed)
+            {
+                return Localizer.Get("sharing.failed");
+            }
+            if (!IsConnected)
+            {
+                return Localizer.Get("sharing.waiting");
+            }
+            return _sharing.GuestProxyEndPoint is { } endPoint
+                ? Localizer.Format("sharing.proxy", endPoint) + Environment.NewLine
+                    + Localizer.Format("sharing.guests", _sharing.ConnectedGuests)
+                : Localizer.Get("sharing.starting");
+        }
+    }
 
     public bool IsConnected => _connection.State == ConnectionState.Connected;
 
@@ -280,12 +336,14 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             SetStatus(StatusKind.Warning, Localizer.Get("status.restoreFailed"), Localizer.Get("status.restoreFailed.detail"));
         }
         _ = PollDevicesAsync(_lifetime.Token);
+        _ = PollGuestsAsync(_lifetime.Token);
     }
 
     /// <summary>Desconecta y deja el sistema como estaba. Se llama antes de cerrar la ventana.</summary>
     public async Task ShutdownAsync()
     {
         await _lifetime.CancelAsync();
+        await _sharing.StopAsync();
         await _connection.DisconnectAsync();
     }
 
@@ -313,6 +371,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             _systemProxyApplied = report.SystemProxyApplied;
             _environmentProxyApplied = report.EnvironmentProxyApplied;
             ShowConnectedStatus(report.PublicAddress);
+            await ApplySharingAsync();
         }
         catch (ConnectionException exception)
         {
@@ -326,6 +385,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     private async Task DisconnectAsync()
     {
+        await _sharing.StopAsync();
+        NotifySharingChanged();
         var restored = await _connection.DisconnectAsync();
         if (restored)
         {
@@ -336,6 +397,49 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             SetStatus(StatusKind.Warning, Localizer.Get("status.restoreFailed"), Localizer.Get("status.restoreFailed.detail"));
         }
     }
+
+    /// <summary>Enciende o apaga la red propia según el interruptor y la conexión.</summary>
+    private async Task ApplySharingAsync()
+    {
+        _sharingFailed = false;
+        if (ShareWithGuests && IsConnected && _connection.ActiveOptions is { } options)
+        {
+            try
+            {
+                await _sharing.StartAsync(_guestCredentials, options.Host, options.Port);
+            }
+            catch (LocalNetworkException)
+            {
+                _sharingFailed = true;
+            }
+        }
+        else
+        {
+            await _sharing.StopAsync();
+        }
+        NotifySharingChanged();
+    }
+
+    private async Task PollGuestsAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(DevicePollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (_sharing.State == GuestSharingState.Running)
+                {
+                    OnPropertyChanged(nameof(SharingStatusText));
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void NotifySharingChanged() =>
+        OnPropertiesChanged(nameof(ShowsSharingDetails), nameof(SharingStatusText));
 
     private async Task VerifyAsync()
     {
@@ -470,6 +574,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             Port = _savedPort,
             ConfigureSystemProxy = ConfigureSystemProxy,
             ConfigureEnvironmentProxy = ConfigureEnvironmentProxy,
+            ShareWithGuests = ShareWithGuests,
+            GuestNetworkSsid = _guestCredentials.Ssid,
+            GuestNetworkPassphrase = _guestCredentials.Passphrase,
         });
     }
 
@@ -479,6 +586,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             nameof(IsConnected), nameof(IsBusy), nameof(CanEdit), nameof(CanEditSystemProxy), nameof(CanEditEnvironmentProxy),
             nameof(PrimaryActionText));
         NotifyProxyAddressChanged();
+        NotifySharingChanged();
         _selectUsbCommand.NotifyCanExecuteChanged();
         _selectWiFiCommand.NotifyCanExecuteChanged();
         _toggleConnectionCommand.NotifyCanExecuteChanged();
