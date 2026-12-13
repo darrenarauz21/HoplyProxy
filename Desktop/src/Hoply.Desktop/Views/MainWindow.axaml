@@ -175,8 +175,14 @@
               </Grid>
               <StackPanel Spacing="3" IsVisible="{Binding ShowsSharingDetails}">
                 <Border Classes="divider" Margin="0,1,0,3" />
-                <SelectableTextBlock FontSize="12.5" FontFamily="{DynamicResource Tp.Mono}" Text="{Binding SharingNetworkText}" />
-                <SelectableTextBlock FontSize="12.5" FontFamily="{DynamicResource Tp.Mono}" Text="{Binding SharingPasswordText}" />
+                <TextBlock Classes="label" Text="{l:T sharing.nameLabel}" />
+                <TextBox Text="{Binding GuestSsid}" MaxLength="32" IsEnabled="{Binding CanEdit}"
+                         FontFamily="{DynamicResource Tp.Mono}" />
+                <TextBlock Classes="label" Margin="0,4,0,0" Text="{l:T sharing.passwordLabel}" />
+                <TextBox Text="{Binding GuestPassphrase}" MaxLength="63" IsEnabled="{Binding CanEdit}"
+                         FontFamily="{DynamicResource Tp.Mono}" />
+                <TextBlock Classes="error" Text="{Binding GuestCredentialsError}" IsVisible="{Binding HasGuestCredentialsError}"
+                           TextWrapping="Wrap" />
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding SharingStatusText}" />
               </StackPanel>
             </StackPanel>

@@ -9,12 +9,10 @@ public sealed class UnsupportedLocalNetwork : ILocalNetwork
 
     public bool NeedsRestart => false;
 
-    public void TurnOn(LocalNetworkCredentials credentials) =>
+    public Task TurnOnAsync(LocalNetworkCredentials credentials) =>
         throw new LocalNetworkException("Este sistema no permite crear la red Wi-Fi.");
 
-    public void TurnOff()
-    {
-    }
+    public Task TurnOffAsync() => Task.CompletedTask;
 
     public IPAddress? FindGatewayAddress() => null;
 

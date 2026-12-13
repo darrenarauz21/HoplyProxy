@@ -62,13 +62,15 @@
   "validation.port": "A porta deve estar entre 1024 e 65535.",
   "validation.host": "Digite o IP do iPhone, por exemplo 192.168.1.20.",
   "sharing.title": "Compartilhar com outros aparelhos",
-  "sharing.hint": "O notebook cria sua própria rede Wi-Fi e distribui a conexão do Hoply.",
+  "sharing.hint": "Liga o ponto de acesso móvel do Windows com este nome e senha.",
   "sharing.unsupported": "Disponível apenas no Windows por enquanto.",
   "sharing.waiting": "Liga ao conectar.",
-  "sharing.starting": "Ligando a rede Wi-Fi…",
-  "sharing.network": "Rede: {0}",
-  "sharing.password": "Senha: {0}",
-  "sharing.proxy": "Em cada aparelho, proxy manual: {0}",
-  "sharing.guests": "Aparelhos usando a conexão: {0}",
-  "sharing.failed": "A placa Wi-Fi não permite criar a rede."
+  "sharing.starting": "Ligando o ponto de acesso móvel…",
+  "sharing.proxy": "Ponto de acesso ligado. Se um aparelho não navegar, use o proxy manual {0}.",
+  "sharing.guests": "Aparelhos usando o proxy: {0}",
+  "sharing.failed": "O Windows não conseguiu ligar o ponto de acesso. Conecte o iPhone primeiro.",
+  "sharing.nameLabel": "Nome da rede",
+  "sharing.passwordLabel": "Senha (altere desconectado)",
+  "sharing.invalidName": "O nome da rede deve ter de 1 a 32 caracteres.",
+  "sharing.invalidPassword": "A senha deve ter de 8 a 63 caracteres, sem acentos."
 }

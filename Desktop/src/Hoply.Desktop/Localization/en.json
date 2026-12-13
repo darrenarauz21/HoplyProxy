@@ -62,13 +62,15 @@
   "validation.port": "The port must be between 1024 and 65535.",
   "validation.host": "Enter the iPhone's IP, for example 192.168.1.20.",
   "sharing.title": "Share with other devices",
-  "sharing.hint": "The laptop creates its own Wi-Fi network and shares the Hoply connection.",
+  "sharing.hint": "Turns on the Windows mobile hotspot with this name and password.",
   "sharing.unsupported": "Only available on Windows for now.",
   "sharing.waiting": "Turns on when you connect.",
-  "sharing.starting": "Turning on the Wi-Fi network…",
-  "sharing.network": "Network: {0}",
-  "sharing.password": "Password: {0}",
-  "sharing.proxy": "On each device, manual proxy: {0}",
-  "sharing.guests": "Devices using the connection: {0}",
-  "sharing.failed": "The Wi-Fi card can't create the network."
+  "sharing.starting": "Turning on the mobile hotspot…",
+  "sharing.proxy": "Mobile hotspot on. If a device can't browse, set its manual proxy to {0}.",
+  "sharing.guests": "Devices using the proxy: {0}",
+  "sharing.failed": "Windows couldn't turn on the mobile hotspot. Connect the iPhone first.",
+  "sharing.nameLabel": "Network name",
+  "sharing.passwordLabel": "Password (change it while disconnected)",
+  "sharing.invalidName": "The network name must be 1 to 32 characters long.",
+  "sharing.invalidPassword": "The password must be 8 to 63 characters long, without accents."
 }
