@@ -94,6 +94,17 @@ public sealed class GuestSharingTests
         Assert.DoesNotContain(credentials.Passphrase, c => "01lio".Contains(c));
     }
 
+    [Theory]
+    [InlineData("Casa", "clave1234", true)]
+    [InlineData("", "clave1234", false)]
+    [InlineData("Casa", "corta", false)]
+    [InlineData("Casa", "contraseña1", false)]
+    [InlineData("UnNombreDeRedDemasiadoLargoParaWiFi", "clave1234", false)]
+    public void ValidatesCustomCredentials(string ssid, string passphrase, bool valid)
+    {
+        Assert.Equal(valid, LocalNetworkFactory.IsValidSsid(ssid) && LocalNetworkFactory.IsValidPassphrase(passphrase));
+    }
+
     private sealed class FakeNetwork : ILocalNetwork
     {
         public IPAddress? Gateway { get; set; }
@@ -108,14 +119,19 @@ public sealed class GuestSharingTests
 
         public bool NeedsRestart => IsOn && Dropped;
 
-        public void TurnOn(LocalNetworkCredentials credentials)
+        public Task TurnOnAsync(LocalNetworkCredentials credentials)
         {
             IsOn = true;
             Dropped = false;
             TurnOnCount++;
+            return Task.CompletedTask;
         }
 
-        public void TurnOff() => IsOn = false;
+        public Task TurnOffAsync()
+        {
+            IsOn = false;
+            return Task.CompletedTask;
+        }
 
         public IPAddress? FindGatewayAddress() => IsOn && !Dropped ? Gateway : null;
 

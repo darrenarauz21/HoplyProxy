@@ -62,13 +62,15 @@
   "validation.port": "Le port doit être compris entre 1024 et 65535.",
   "validation.host": "Saisissez l’IP de l’iPhone, par exemple 192.168.1.20.",
   "sharing.title": "Partager avec d’autres appareils",
-  "sharing.hint": "Le portable crée son propre réseau Wi-Fi et partage la connexion Hoply.",
+  "sharing.hint": "Active le point d’accès mobile de Windows avec ce nom et ce mot de passe.",
   "sharing.unsupported": "Disponible uniquement sous Windows pour l’instant.",
   "sharing.waiting": "S’active à la connexion.",
-  "sharing.starting": "Activation du réseau Wi-Fi…",
-  "sharing.network": "Réseau : {0}",
-  "sharing.password": "Mot de passe : {0}",
-  "sharing.proxy": "Sur chaque appareil, proxy manuel : {0}",
-  "sharing.guests": "Appareils utilisant la connexion : {0}",
-  "sharing.failed": "La carte Wi-Fi ne permet pas de créer le réseau."
+  "sharing.starting": "Activation du point d’accès mobile…",
+  "sharing.proxy": "Point d’accès activé. Si un appareil ne navigue pas, utilisez le proxy manuel {0}.",
+  "sharing.guests": "Appareils utilisant le proxy : {0}",
+  "sharing.failed": "Windows n’a pas pu activer le point d’accès. Connectez d’abord l’iPhone.",
+  "sharing.nameLabel": "Nom du réseau",
+  "sharing.passwordLabel": "Mot de passe (à modifier hors connexion)",
+  "sharing.invalidName": "Le nom du réseau doit comporter de 1 à 32 caractères.",
+  "sharing.invalidPassword": "Le mot de passe doit comporter de 8 à 63 caractères, sans accents."
 }

@@ -60,7 +60,7 @@ public sealed class GuestSharing : IAsyncDisposable
         _targetPort = targetPort;
         _guestPort = guestPort;
 
-        _network.TurnOn(credentials);
+        await _network.TurnOnAsync(credentials).ConfigureAwait(false);
         SetState(GuestSharingState.Starting);
 
         var supervision = new CancellationTokenSource();
@@ -91,7 +91,7 @@ public sealed class GuestSharing : IAsyncDisposable
         try
         {
             await StopRelayAsync().ConfigureAwait(false);
-            _network.TurnOff();
+            await _network.TurnOffAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -122,7 +122,7 @@ public sealed class GuestSharing : IAsyncDisposable
                 await StopRelayAsync().ConfigureAwait(false);
                 try
                 {
-                    _network.TurnOn(_credentials);
+                    await _network.TurnOnAsync(_credentials).ConfigureAwait(false);
                 }
                 catch (LocalNetworkException)
                 {

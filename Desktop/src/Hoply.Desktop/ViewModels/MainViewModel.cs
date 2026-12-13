@@ -44,6 +44,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private bool _configureEnvironmentProxy;
     private bool _shareWithGuests;
     private LocalNetworkCredentials _guestCredentials;
+    private string _guestSsid;
+    private string _guestPassphrase;
     private bool _sharingFailed;
     private StatusKind _statusKind;
     private string _statusTitle = string.Empty;
@@ -77,6 +79,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _guestCredentials = string.IsNullOrEmpty(settings.GuestNetworkSsid) || settings.GuestNetworkPassphrase.Length < 8
             ? LocalNetworkFactory.GenerateCredentials()
             : new LocalNetworkCredentials(settings.GuestNetworkSsid, settings.GuestNetworkPassphrase);
+        _guestSsid = _guestCredentials.Ssid;
+        _guestPassphrase = _guestCredentials.Passphrase;
 
         _selectUsbCommand = new RelayCommand(() => Mode = ConnectionMode.Usb, () => CanEdit);
         _selectWiFiCommand = new RelayCommand(() => Mode = ConnectionMode.WiFi, () => CanEdit);
@@ -193,9 +197,44 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     /// <summary>Nombre, contraseña y proxy visibles en cuanto se activa, para poder preparar los equipos antes.</summary>
     public bool ShowsSharingDetails => ShareWithGuests;
 
-    public string SharingNetworkText => Localizer.Format("sharing.network", _guestCredentials.Ssid);
+    /// <summary>Se puede cambiar mientras no hay conexión; se guarda solo cuando es válido.</summary>
+    public string GuestSsid
+    {
+        get => _guestSsid;
+        set
+        {
+            if (SetProperty(ref _guestSsid, value))
+            {
+                UpdateGuestCredentials();
+            }
+        }
+    }
 
-    public string SharingPasswordText => Localizer.Format("sharing.password", _guestCredentials.Passphrase);
+    public string GuestPassphrase
+    {
+        get => _guestPassphrase;
+        set
+        {
+            if (SetProperty(ref _guestPassphrase, value))
+            {
+                UpdateGuestCredentials();
+            }
+        }
+    }
+
+    public string? GuestCredentialsError
+    {
+        get
+        {
+            if (!LocalNetworkFactory.IsValidSsid(_guestSsid.Trim()))
+            {
+                return Localizer.Get("sharing.invalidName");
+            }
+            return LocalNetworkFactory.IsValidPassphrase(_guestPassphrase) ? null : Localizer.Get("sharing.invalidPassword");
+        }
+    }
+
+    public bool HasGuestCredentialsError => GuestCredentialsError is not null;
 
     public string SharingStatusText
     {
@@ -408,7 +447,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             {
                 await _sharing.StartAsync(_guestCredentials, options.Host, options.Port);
             }
-            catch (LocalNetworkException)
+            catch (Exception exception) when (exception is LocalNetworkException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
             {
                 _sharingFailed = true;
             }
@@ -435,6 +474,16 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    private void UpdateGuestCredentials()
+    {
+        OnPropertiesChanged(nameof(GuestCredentialsError), nameof(HasGuestCredentialsError));
+        if (GuestCredentialsError is null)
+        {
+            _guestCredentials = new LocalNetworkCredentials(_guestSsid.Trim(), _guestPassphrase);
+            SaveSettings();
         }
     }
 

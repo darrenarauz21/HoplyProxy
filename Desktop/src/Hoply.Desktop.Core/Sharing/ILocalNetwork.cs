@@ -6,17 +6,17 @@ namespace Hoply.Desktop.Core.Sharing;
 public sealed record LocalNetworkCredentials(string Ssid, string Passphrase);
 
 /// <summary>
-/// Red Wi-Fi propia de la laptop, sin internet. Sirve de enlace local: el iPhone o los equipos invitados se unen a ella y
-/// el tráfico sale por Hoply. iOS no deja que una app cree redes, por eso la crea la laptop.
+/// Red Wi-Fi propia de la laptop para compartir la conexión con otros equipos. En Windows es la zona con cobertura
+/// inalámbrica móvil del sistema, con el nombre y la contraseña de Hoply.
 /// </summary>
 public interface ILocalNetwork : IDisposable
 {
     bool IsSupported { get; }
 
     /// <summary>Enciende la red. Lanza <see cref="LocalNetworkException"/> si la tarjeta Wi-Fi no lo permite.</summary>
-    void TurnOn(LocalNetworkCredentials credentials);
+    Task TurnOnAsync(LocalNetworkCredentials credentials);
 
-    void TurnOff();
+    Task TurnOffAsync();
 
     /// <summary>Dirección de la laptop dentro de la red, o null si la red no está activa ahora mismo.</summary>
     IPAddress? FindGatewayAddress();

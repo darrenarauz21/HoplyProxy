@@ -3,66 +3,78 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.Versioning;
-using Windows.Devices.WiFiDirect;
-using Windows.Security.Credentials;
+using Windows.Networking.Connectivity;
+using Windows.Networking.NetworkOperators;
 
 namespace Hoply.Desktop.Core.Sharing;
 
 /// <summary>
-/// Red Wi-Fi normal (Wi-Fi Direct en modo «legacy») que cualquier teléfono ve en su lista de redes. A diferencia de la
-/// zona con cobertura inalámbrica móvil de Windows, no necesita que la laptop tenga internet.
+/// Enciende la zona con cobertura inalámbrica móvil de Windows con el nombre y la contraseña de Hoply, compartiendo la
+/// conexión que Windows usa para internet (el iPhone por cable). Al apagarla deja la zona como estaba configurada.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041.0")]
 public sealed class WindowsLocalNetwork : ILocalNetwork
 {
     private const string VirtualAdapterDescription = "Wi-Fi Direct";
 
-    private readonly object _gate = new();
-    private WiFiDirectAdvertisementPublisher? _publisher;
+    private NetworkOperatorTetheringManager? _manager;
+    private NetworkOperatorTetheringAccessPointConfiguration? _previousConfiguration;
+    private bool _requested;
 
     public bool IsSupported => true;
 
-    public bool NeedsRestart
+    public bool NeedsRestart => _requested && _manager is { } manager
+        && manager.TetheringOperationalState == TetheringOperationalState.Off;
+
+    public async Task TurnOnAsync(LocalNetworkCredentials credentials)
     {
-        get
+        var manager = CreateManager();
+        if (manager.TetheringOperationalState == TetheringOperationalState.On)
         {
-            lock (_gate)
-            {
-                return _publisher is not null
-                    && (_publisher.Status is WiFiDirectAdvertisementPublisherStatus.Aborted or WiFiDirectAdvertisementPublisherStatus.Stopped
-                        || FindGatewayAddress() is null);
-            }
+            await manager.StopTetheringAsync();
         }
+
+        var current = manager.GetCurrentAccessPointConfiguration();
+        _previousConfiguration ??= new NetworkOperatorTetheringAccessPointConfiguration { Ssid = current.Ssid, Passphrase = current.Passphrase };
+        current.Ssid = credentials.Ssid;
+        current.Passphrase = credentials.Passphrase;
+        await manager.ConfigureAccessPointAsync(current);
+
+        var result = await manager.StartTetheringAsync();
+        if (result.Status != TetheringOperationStatus.Success)
+        {
+            throw new LocalNetworkException($"Windows no encendió la zona con cobertura inalámbrica móvil ({result.Status}). {result.AdditionalErrorMessage}");
+        }
+        _manager = manager;
+        _requested = true;
     }
 
-    public void TurnOn(LocalNetworkCredentials credentials)
+    public async Task TurnOffAsync()
     {
-        lock (_gate)
+        _requested = false;
+        if (_manager is not { } manager)
         {
-            StopPublisher();
-            var publisher = new WiFiDirectAdvertisementPublisher();
-            publisher.Advertisement.IsAutonomousGroupOwnerEnabled = true;
-            var legacy = publisher.Advertisement.LegacySettings;
-            legacy.IsEnabled = true;
-            legacy.Ssid = credentials.Ssid;
-            legacy.Passphrase = new PasswordCredential { Password = credentials.Passphrase };
-            try
-            {
-                publisher.Start();
-            }
-            catch (Exception exception)
-            {
-                throw new LocalNetworkException("La tarjeta Wi-Fi no permite crear la red.", exception);
-            }
-            _publisher = publisher;
+            return;
         }
-    }
-
-    public void TurnOff()
-    {
-        lock (_gate)
+        _manager = null;
+        try
         {
-            StopPublisher();
+            if (manager.TetheringOperationalState != TetheringOperationalState.Off)
+            {
+                await manager.StopTetheringAsync();
+            }
+            if (_previousConfiguration is { } previous)
+            {
+                var configuration = manager.GetCurrentAccessPointConfiguration();
+                configuration.Ssid = previous.Ssid;
+                configuration.Passphrase = previous.Passphrase;
+                await manager.ConfigureAccessPointAsync(configuration);
+                _previousConfiguration = null;
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            // La zona ya estaba apagada o el usuario la cambió desde Windows.
         }
     }
 
@@ -73,22 +85,29 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
         .Select(unicast => unicast.Address)
         .FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork && !IsLinkLocal(address));
 
-    public void Dispose() => TurnOff();
+    public void Dispose() => TurnOffAsync().GetAwaiter().GetResult();
 
-    private void StopPublisher()
+    /// <summary>Comparte la conexión con internet de Windows; si no la detecta, la primera conexión activa.</summary>
+    private static NetworkOperatorTetheringManager CreateManager()
     {
-        if (_publisher is { } publisher)
+        var profiles = new[] { NetworkInformation.GetInternetConnectionProfile() }
+            .Concat(NetworkInformation.GetConnectionProfiles()
+                .Where(profile => profile.GetNetworkConnectivityLevel() != NetworkConnectivityLevel.None && !profile.IsWlanConnectionProfile))
+            .Where(profile => profile is not null);
+        foreach (var profile in profiles)
         {
-            _publisher = null;
             try
             {
-                publisher.Stop();
+                if (NetworkOperatorTetheringManager.GetTetheringCapabilityFromConnectionProfile(profile) == TetheringCapability.Enabled)
+                {
+                    return NetworkOperatorTetheringManager.CreateFromConnectionProfile(profile);
+                }
             }
-            catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            catch (Exception exception) when (exception is System.Runtime.InteropServices.COMException or ArgumentException)
             {
-                // Ya estaba detenida.
             }
         }
+        throw new LocalNetworkException("Windows no encuentra una conexión que se pueda compartir. Conecta primero el iPhone.");
     }
 
     private static bool IsLinkLocal(IPAddress address)
