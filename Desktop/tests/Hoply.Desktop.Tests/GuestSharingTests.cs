@@ -135,6 +135,8 @@ public sealed class GuestSharingTests
 
         public IPAddress? FindGatewayAddress() => IsOn && !Dropped ? Gateway : null;
 
+        public LocalNetworkCredentials? ReadSystemCredentials() => null;
+
         public void Dispose()
         {
         }

@@ -16,6 +16,8 @@ public sealed class UnsupportedLocalNetwork : ILocalNetwork
 
     public IPAddress? FindGatewayAddress() => null;
 
+    public LocalNetworkCredentials? ReadSystemCredentials() => null;
+
     public void Dispose()
     {
     }

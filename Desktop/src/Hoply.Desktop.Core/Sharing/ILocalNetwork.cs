@@ -21,6 +21,9 @@ public interface ILocalNetwork : IDisposable
     /// <summary>Dirección de la laptop dentro de la red, o null si la red no está activa ahora mismo.</summary>
     IPAddress? FindGatewayAddress();
 
+    /// <summary>Nombre y contraseña que ya tiene configurados el sistema, o null si no hay o no se pueden leer.</summary>
+    LocalNetworkCredentials? ReadSystemCredentials();
+
     /// <summary>La red está pedida pero el sistema la apagó por su cuenta.</summary>
     bool NeedsRestart { get; }
 }
