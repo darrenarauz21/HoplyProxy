@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Hoply.Desktop.Core.Connection;
+using Hoply.Desktop.Core.Sharing;
 using Hoply.Desktop.Core.Storage;
 using Hoply.Desktop.Core.SystemProxy;
 using Hoply.Desktop.Core.Usbmux;
@@ -37,7 +38,8 @@ public sealed partial class App : Application
                 new PacProxyProbe());
 
             var window = new MainWindow();
-            window.DataContext = new MainViewModel(connection, usbmux, new SettingsStore(paths.SettingsFile), window);
+            window.DataContext = new MainViewModel(
+                connection, new GuestSharing(LocalNetworkFactory.CreateForCurrentPlatform()), usbmux, new SettingsStore(paths.SettingsFile), window);
             desktop.MainWindow = window;
 
             CreateTrayIcon(window);

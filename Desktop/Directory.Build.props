@@ -1,6 +1,14 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!--
+      En Windows se compila contra el SDK de Windows para usar Wi-Fi Direct (la red Wi-Fi propia de la laptop).
+      Con un RID explícito (dotnet publish -r) manda el RID; sin él, el sistema donde se compila.
+    -->
+    <HoplyWindowsTarget Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">true</HoplyWindowsTarget>
+    <HoplyWindowsTarget Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">true</HoplyWindowsTarget>
+    <TargetFramework Condition="'$(HoplyWindowsTarget)' == 'true'">net10.0-windows10.0.19041.0</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
