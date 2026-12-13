@@ -63,11 +63,11 @@ Las variables solo llegan a los programas que se abren **después** de conectar:
 
 Lo mismo pasa al revés: un programa que abriste mientras la opción estaba activa conserva `HTTPS_PROXY` después de **Desconectar** y sigue intentando salir por un proxy que ya no existe. Reinícialo para que vuelva a la conexión normal.
 
-Por eso conviene dejar la opción **apagada** si tus apps ya leen el proxy de Windows. Claupet, por ejemplo, lee el proxy manual de Windows que activa **Proxy del sistema**, así que no necesita las variables; cuando se publique una corrección pendiente en Claupet, leerá también el PAC.
+Por eso conviene dejar la opción **apagada** si tus apps ya leen el proxy de Windows: el proxy manual que activa **Proxy del sistema** les basta y no necesitan las variables.
 
 ### Reconexión automática
 
-Mientras estás conectado, la app pide cada 5 segundos el archivo PAC al iPhone (no gasta datos móviles) y lo vuelve a comprobar al instante si cambia la red de la laptop o falla el cable. Si el iPhone deja de responder, muestra **Reconectando…** y reintenta cada 2 segundos sin que hagas nada; cuando vuelve, reactiva el proxy del sistema para que los navegadores dejen la conexión directa y muestra de nuevo tu IP pública. En el contador de conexiones del iPhone verás estas comprobaciones.
+Mientras estás conectado, la app pide cada 5 segundos el archivo PAC al iPhone (no gasta datos móviles) y lo vuelve a comprobar al instante si cambia la red de la laptop o falla el cable. Si el iPhone deja de responder, muestra **Reconectando…** y reintenta cada 2 segundos sin que hagas nada; cuando vuelve, reactiva el proxy del sistema para que los navegadores dejen la conexión directa y muestra de nuevo tu IP pública. Estas comprobaciones no suman equipos: en **Equipos conectados**, la app del iPhone cuenta la laptop una sola vez.
 
 ### Terminal
 
