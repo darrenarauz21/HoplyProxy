@@ -10,6 +10,7 @@ on:
     paths:
       - project.yml
       - Desktop/Directory.Build.props
+      - Android/**
       - .github/workflows/**
   workflow_dispatch:
 
@@ -25,9 +26,14 @@ jobs:
     name: App de escritorio
     uses: ./.github/workflows/build-desktop.yml
 
+  android:
+    name: App de Android
+    uses: ./.github/workflows/build-android.yml
+    secrets: inherit
+
   publish:
     name: Publicar release
-    needs: [ipa, desktop]
+    needs: [ipa, desktop, android]
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -6,8 +6,12 @@ public enum ConnectionFailure
     InvalidOptions,
     /// <summary>El servicio de dispositivos de Apple (usbmuxd) no responde.</summary>
     UsbServiceUnavailable,
-    /// <summary>No hay ningún iPhone conectado por cable.</summary>
+    /// <summary>No hay ningún teléfono conectado por cable.</summary>
     DeviceNotFound,
+    /// <summary>Hay un Android conectado, pero falta aceptar «¿Permitir depuración USB?» en el teléfono.</summary>
+    AndroidUnauthorized,
+    /// <summary>Wi-Fi sin IP escrita y ninguna puerta de enlace de la laptop es un teléfono con Hoply.</summary>
+    PhoneNotFoundOnNetwork,
     /// <summary>Otro programa ya usa el puerto local.</summary>
     PortInUse,
     SystemProxyFailed,

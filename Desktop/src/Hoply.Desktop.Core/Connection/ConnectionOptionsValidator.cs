@@ -19,7 +19,8 @@ public static class ConnectionOptionsValidator
         {
             issues.Add(ConnectionIssue.InvalidPort);
         }
-        if (options.Mode == ConnectionMode.WiFi && !IsUsableIPv4(options.Host))
+        // En Wi-Fi, sin IP se busca el teléfono entre las puertas de enlace de la laptop.
+        if (options.Mode == ConnectionMode.WiFi && !options.DetectsHost && !IsUsableIPv4(options.Host))
         {
             issues.Add(ConnectionIssue.InvalidHost);
         }

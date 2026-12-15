@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Net;
 using System.Windows.Input;
+using System.Net.Sockets;
 using Avalonia.Threading;
+using Hoply.Desktop.Core.Android;
 using Hoply.Desktop.Core.Connection;
 using Hoply.Desktop.Core.Sharing;
 using Hoply.Desktop.Core.Storage;
@@ -18,6 +20,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     {
         Unknown,
         Connected,
+        AndroidConnected,
+        AndroidUnauthorized,
         Missing,
         ServiceMissing,
     }
@@ -27,6 +31,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     private readonly PhoneConnection _connection;
     private readonly IUsbmuxClient _usbmux;
+    private readonly IAdbClient _adb;
     private readonly ISettingsStore _settingsStore;
     private readonly IDesktopShell _shell;
     private readonly GuestSharing _sharing;
@@ -60,11 +65,17 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private bool _started;
 
     public MainViewModel(
-        PhoneConnection connection, GuestSharing sharing, IUsbmuxClient usbmux, ISettingsStore settingsStore, IDesktopShell shell)
+        PhoneConnection connection,
+        GuestSharing sharing,
+        IUsbmuxClient usbmux,
+        IAdbClient adb,
+        ISettingsStore settingsStore,
+        IDesktopShell shell)
     {
         _connection = connection;
         _sharing = sharing;
         _usbmux = usbmux;
+        _adb = adb;
         _settingsStore = settingsStore;
         _shell = shell;
 
@@ -305,11 +316,13 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     public bool ShowsAlertIcon => _statusKind is StatusKind.Warning or StatusKind.Error;
 
-    public bool IsDeviceConnected => _device == DeviceAvailability.Connected;
+    public bool IsDeviceConnected => _device is DeviceAvailability.Connected or DeviceAvailability.AndroidConnected;
 
     public string DeviceStatusText => _device switch
     {
         DeviceAvailability.Connected => Localizer.Get("device.connected"),
+        DeviceAvailability.AndroidConnected => Localizer.Get("device.androidConnected"),
+        DeviceAvailability.AndroidUnauthorized => Localizer.Get("device.androidUnauthorized"),
         DeviceAvailability.Missing => Localizer.Get("device.missing"),
         DeviceAvailability.ServiceMissing => Localizer.Get(PlatformKey("failure.usbService")),
         _ => Localizer.Get("device.searching"),
@@ -577,11 +590,33 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         {
             availability = DeviceAvailability.ServiceMissing;
         }
+        if (availability != DeviceAvailability.Connected)
+        {
+            availability = await FindAndroidAsync(cancellationToken) ?? availability;
+        }
 
         if (_device != availability)
         {
             _device = availability;
             OnPropertiesChanged(nameof(IsDeviceConnected), nameof(DeviceStatusText));
+        }
+    }
+
+    /// <summary>Un Android con la depuración USB. El anclaje USB no se busca aquí: se detecta al conectar.</summary>
+    private async Task<DeviceAvailability?> FindAndroidAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var devices = await _adb.ListDevicesAsync(cancellationToken);
+            if (devices.Any(device => device.IsReady))
+            {
+                return DeviceAvailability.AndroidConnected;
+            }
+            return devices.Any(device => device.IsUnauthorized) ? DeviceAvailability.AndroidUnauthorized : null;
+        }
+        catch (AdbException)
+        {
+            return null;
         }
     }
 
@@ -642,17 +677,21 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _verifyCommand.NotifyCanExecuteChanged();
     }
 
-    private void OnForwardingFailed(UsbmuxException exception)
+    private void OnForwardingFailed(Exception exception)
     {
         if (!IsConnected)
         {
             return;
         }
-        var detailKey = exception.Error switch
+        var detailKey = exception switch
         {
-            UsbmuxError.DeviceNotFound => "forward.deviceMissing",
-            UsbmuxError.ConnectionRefused => "forward.refused",
-            UsbmuxError.ServiceUnavailable => PlatformKey("failure.usbService"),
+            UsbmuxException { Error: UsbmuxError.DeviceNotFound } => "forward.deviceMissing",
+            UsbmuxException { Error: UsbmuxError.ConnectionRefused } => "forward.refused",
+            UsbmuxException { Error: UsbmuxError.ServiceUnavailable } => PlatformKey("failure.usbService"),
+            AdbException { Error: AdbError.DeviceNotFound or AdbError.ServiceUnavailable } => "forward.deviceMissing",
+            AdbException { Error: AdbError.Unauthorized } => "failure.androidUnauthorized",
+            AdbException { Error: AdbError.ConnectionRefused } => "forward.refused",
+            SocketException => "forward.tetherMissing",
             _ => "forward.other",
         };
         SetStatus(StatusKind.Warning, Localizer.Get("status.phoneUnreachable"), Localizer.Get(detailKey));
@@ -724,6 +763,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     {
         ConnectionFailure.UsbServiceUnavailable => Localizer.Get(PlatformKey("failure.usbService")),
         ConnectionFailure.DeviceNotFound => Localizer.Get("failure.deviceNotFound"),
+        ConnectionFailure.AndroidUnauthorized => Localizer.Get("failure.androidUnauthorized"),
+        ConnectionFailure.PhoneNotFoundOnNetwork => Localizer.Get("failure.phoneNotOnNetwork"),
         ConnectionFailure.PortInUse => Localizer.Format("failure.portInUse", port),
         ConnectionFailure.SystemProxyFailed => Localizer.Get("failure.systemProxy"),
         ConnectionFailure.EnvironmentProxyFailed => Localizer.Get("failure.environmentProxy"),

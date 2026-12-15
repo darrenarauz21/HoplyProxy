@@ -2,8 +2,8 @@ namespace Hoply.Desktop.Core.Connection;
 
 /// <summary>Datos de una conexión con Hoply.</summary>
 /// <param name="Mode">USB o Wi-Fi.</param>
-/// <param name="Host">127.0.0.1 en USB; la IP del iPhone en Wi-Fi.</param>
-/// <param name="Port">Puerto configurado en la app del iPhone.</param>
+/// <param name="Host">127.0.0.1 en USB; la IP del teléfono en Wi-Fi, o vacío para buscarlo como puerta de enlace.</param>
+/// <param name="Port">Puerto configurado en la app del teléfono.</param>
 /// <param name="ConfigureSystemProxy">
 /// Activa el proxy automático (PAC) del sistema mientras dure la conexión; en Windows, también el proxy manual.
 /// </param>
@@ -25,6 +25,9 @@ public sealed record ConnectionOptions(
     public static ConnectionOptions Create(
         ConnectionMode mode, string wifiHost, ushort port, bool configureSystemProxy, bool configureEnvironmentProxy = false) =>
         new(mode, mode == ConnectionMode.Usb ? UsbHost : wifiHost.Trim(), port, configureSystemProxy, configureEnvironmentProxy);
+
+    /// <summary>Wi-Fi sin IP: el teléfono se busca entre las puertas de enlace al conectar.</summary>
+    public bool DetectsHost => Mode == ConnectionMode.WiFi && string.IsNullOrWhiteSpace(Host);
 
     public string ProxyAddress => $"{Host}:{Port}";
 

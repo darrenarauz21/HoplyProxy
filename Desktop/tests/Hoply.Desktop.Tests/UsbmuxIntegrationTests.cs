@@ -99,7 +99,7 @@ public sealed class UsbmuxIntegrationTests
         var localPort = FreePort();
         await using var forwarder = new UsbPortForwarder(new LoopbackUsbmux(null), localPort, 1080);
         var failure = new TaskCompletionSource<UsbmuxError>(TaskCreationOptions.RunContinuationsAsynchronously);
-        forwarder.SessionFailed += (_, exception) => failure.TrySetResult(exception.Error);
+        forwarder.SessionFailed += (_, exception) => failure.TrySetResult(((UsbmuxException)exception).Error);
         forwarder.Start();
 
         using var laptop = new TcpClient();

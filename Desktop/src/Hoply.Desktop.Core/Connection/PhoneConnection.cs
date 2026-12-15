@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
+using Hoply.Desktop.Core.Android;
+using Hoply.Desktop.Core.Discovery;
+using Hoply.Desktop.Core.Forwarding;
 using Hoply.Desktop.Core.Storage;
 using Hoply.Desktop.Core.SystemProxy;
 using Hoply.Desktop.Core.Usbmux;
@@ -8,8 +11,8 @@ using Hoply.Desktop.Core.Verification;
 namespace Hoply.Desktop.Core.Connection;
 
 /// <summary>
-/// Orquesta una conexión: reenvío USB si hace falta, proxy del sistema, variables de entorno, verificación y vigilancia
-/// de la conexión. Al desconectar deja la laptop como estaba. No es seguro para hilos: se usa desde la interfaz, una
+/// Orquesta una conexión: reenvío por cable si hace falta (iPhone por usbmux, Android por adb o por su anclaje USB), proxy
+/// del sistema, variables de entorno, verificación y vigilancia de la conexión. Al desconectar deja la laptop como estaba. No es seguro para hilos: se usa desde la interfaz, una
 /// operación a la vez.
 /// </summary>
 public sealed class PhoneConnection : IAsyncDisposable
@@ -21,7 +24,9 @@ public sealed class PhoneConnection : IAsyncDisposable
     private readonly IEnvironmentProxyConfigurator _environmentProxy;
     private readonly ProxyRecoveryStore _environmentRecovery;
     private readonly IProxyProbe _probe;
-    private UsbPortForwarder? _forwarder;
+    private readonly IAdbClient _adb;
+    private readonly IPhoneLocator _locator;
+    private LocalPortForwarder? _forwarder;
     private SystemProxySnapshot? _appliedSnapshot;
     private SystemProxySnapshot? _appliedEnvironmentSnapshot;
     private ConnectionHealthMonitor? _monitor;
@@ -33,7 +38,9 @@ public sealed class PhoneConnection : IAsyncDisposable
         IConnectionVerifier verifier,
         IEnvironmentProxyConfigurator environmentProxy,
         ProxyRecoveryStore environmentRecovery,
-        IProxyProbe probe)
+        IProxyProbe probe,
+        IAdbClient? adb = null,
+        IPhoneLocator? locator = null)
     {
         _usbmux = usbmux;
         _systemProxy = systemProxy;
@@ -42,6 +49,8 @@ public sealed class PhoneConnection : IAsyncDisposable
         _environmentProxy = environmentProxy;
         _environmentRecovery = environmentRecovery;
         _probe = probe;
+        _adb = adb ?? new AdbClient(new IPEndPoint(IPAddress.Loopback, AdbClient.DefaultPort));
+        _locator = locator ?? new GatewayPhoneLocator();
     }
 
     /// <summary>Intervalo entre comprobaciones mientras el iPhone responde.</summary>
@@ -67,8 +76,14 @@ public sealed class PhoneConnection : IAsyncDisposable
     /// <summary>Puede invocarse fuera del hilo de la interfaz.</summary>
     public event EventHandler? StateChanged;
 
-    /// <summary>Una conexión reenviada por USB no llegó al iPhone. Puede invocarse fuera del hilo de la interfaz.</summary>
-    public event EventHandler<UsbmuxException>? ForwardingFailed;
+    /// <summary>
+    /// Una conexión reenviada por cable no llegó al teléfono: <see cref="UsbmuxException"/>, <see cref="AdbException"/> o
+    /// <see cref="SocketException"/> según el camino. Puede invocarse fuera del hilo de la interfaz.
+    /// </summary>
+    public event EventHandler<Exception>? ForwardingFailed;
+
+    /// <summary>Camino de la conexión activa.</summary>
+    public PhoneLink? ActiveLink { get; private set; }
 
     /// <summary>Restaura un proxy del sistema que quedó cambiado porque la app se cerró sin desconectar.</summary>
     public async Task<bool> RecoverPendingSystemProxyAsync(CancellationToken cancellationToken)
@@ -112,9 +127,16 @@ public sealed class PhoneConnection : IAsyncDisposable
         SetState(ConnectionState.Connecting);
         try
         {
+            var link = PhoneLink.Network;
             if (options.Mode == ConnectionMode.Usb)
             {
-                await StartForwardingAsync(options.Port, cancellationToken).ConfigureAwait(false);
+                link = await StartForwardingAsync(options.Port, cancellationToken).ConfigureAwait(false);
+            }
+            else if (options.DetectsHost)
+            {
+                var phone = await _locator.FindAsync(options.Port, cancellationToken).ConfigureAwait(false)
+                    ?? throw new ConnectionException(ConnectionFailure.PhoneNotFoundOnNetwork);
+                options = options with { Host = phone.ToString() };
             }
             if (options.ConfigureSystemProxy && _systemProxy.IsSupported)
             {
@@ -127,9 +149,10 @@ public sealed class PhoneConnection : IAsyncDisposable
 
             var publicAddress = await _verifier.TryGetPublicAddressAsync(options.Host, options.Port, cancellationToken).ConfigureAwait(false);
             ActiveOptions = options;
+            ActiveLink = link;
             StartMonitor(options);
             SetState(ConnectionState.Connected);
-            return new ConnectionReport(publicAddress, _appliedSnapshot is not null, _appliedEnvironmentSnapshot is not null);
+            return new ConnectionReport(publicAddress, _appliedSnapshot is not null, _appliedEnvironmentSnapshot is not null, link);
         }
         catch
         {
@@ -183,23 +206,58 @@ public sealed class PhoneConnection : IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await DisconnectAsync().ConfigureAwait(false);
 
-    private async Task StartForwardingAsync(ushort port, CancellationToken cancellationToken)
+    /// <summary>
+    /// Elige el camino por cable según lo que haya conectado: primero un iPhone (usbmux), después un Android con la
+    /// depuración USB (adb) y, si no, un Android con el anclaje USB que sirva el PAC de Hoply como puerta de enlace.
+    /// </summary>
+    private async Task<PhoneLink> StartForwardingAsync(ushort port, CancellationToken cancellationToken)
     {
-        IReadOnlyList<UsbDevice> devices;
+        var usbServiceAvailable = true;
         try
         {
-            devices = await _usbmux.ListDevicesAsync(cancellationToken).ConfigureAwait(false);
+            var devices = await _usbmux.ListDevicesAsync(cancellationToken).ConfigureAwait(false);
+            if (devices.Any(device => device.IsUsb))
+            {
+                StartForwarder(new UsbPortForwarder(_usbmux, port, port));
+                return PhoneLink.IPhoneUsb;
+            }
         }
-        catch (UsbmuxException exception)
+        catch (UsbmuxException)
         {
-            throw new ConnectionException(ConnectionFailure.UsbServiceUnavailable, exception);
-        }
-        if (!devices.Any(device => device.IsUsb))
-        {
-            throw new ConnectionException(ConnectionFailure.DeviceNotFound);
+            usbServiceAvailable = false;
         }
 
-        var forwarder = new UsbPortForwarder(_usbmux, port, port);
+        var androidUnauthorized = false;
+        try
+        {
+            var devices = await _adb.ListDevicesAsync(cancellationToken).ConfigureAwait(false);
+            if (devices.Any(device => device.IsReady))
+            {
+                StartForwarder(new AdbPortForwarder(_adb, port, port));
+                return PhoneLink.AndroidAdb;
+            }
+            androidUnauthorized = devices.Any(device => device.IsUnauthorized);
+        }
+        catch (AdbException)
+        {
+            // Sin adb instalado: queda el anclaje USB.
+        }
+
+        if (await _locator.FindAsync(port, cancellationToken).ConfigureAwait(false) is { } phone)
+        {
+            StartForwarder(new TetherPortForwarder(_locator, phone, port, port));
+            return PhoneLink.AndroidTether;
+        }
+
+        if (androidUnauthorized)
+        {
+            throw new ConnectionException(ConnectionFailure.AndroidUnauthorized);
+        }
+        throw new ConnectionException(usbServiceAvailable ? ConnectionFailure.DeviceNotFound : ConnectionFailure.UsbServiceUnavailable);
+    }
+
+    private void StartForwarder(LocalPortForwarder forwarder)
+    {
         forwarder.SessionFailed += OnSessionFailed;
         _forwarder = forwarder;
         try
@@ -296,10 +354,11 @@ public sealed class PhoneConnection : IAsyncDisposable
             _forwarder = null;
         }
         ActiveOptions = null;
+        ActiveLink = null;
         return restored;
     }
 
-    private void OnSessionFailed(object? sender, UsbmuxException exception)
+    private void OnSessionFailed(object? sender, Exception exception)
     {
         ForwardingFailed?.Invoke(this, exception);
         // Un fallo del cable se confirma enseguida en lugar de esperar a la siguiente comprobación.
