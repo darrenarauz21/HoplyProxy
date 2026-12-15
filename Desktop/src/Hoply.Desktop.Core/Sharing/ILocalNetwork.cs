@@ -7,7 +7,7 @@ public sealed record LocalNetworkCredentials(string Ssid, string Passphrase);
 
 /// <summary>
 /// Red Wi-Fi propia de la laptop para compartir la conexión con otros equipos. En Windows es la zona con cobertura
-/// inalámbrica móvil del sistema, con el nombre y la contraseña de Hoply.
+/// inalámbrica móvil del sistema, con el nombre y la contraseña que ya tiene configurados.
 /// </summary>
 public interface ILocalNetwork : IDisposable
 {
@@ -20,6 +20,9 @@ public interface ILocalNetwork : IDisposable
 
     /// <summary>Dirección de la laptop dentro de la red, o null si la red no está activa ahora mismo.</summary>
     IPAddress? FindGatewayAddress();
+
+    /// <summary>Nombre y contraseña que ya tiene configurados el sistema, o null si no hay o no se pueden leer.</summary>
+    LocalNetworkCredentials? ReadSystemCredentials();
 
     /// <summary>La red está pedida pero el sistema la apagó por su cuenta.</summary>
     bool NeedsRestart { get; }

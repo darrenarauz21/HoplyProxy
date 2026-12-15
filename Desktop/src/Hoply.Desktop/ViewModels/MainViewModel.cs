@@ -87,9 +87,12 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _configureSystemProxy = settings.ConfigureSystemProxy;
         _configureEnvironmentProxy = settings.ConfigureEnvironmentProxy;
         _shareWithGuests = settings.ShareWithGuests && sharing.IsSupported;
-        _guestCredentials = string.IsNullOrEmpty(settings.GuestNetworkSsid) || settings.GuestNetworkPassphrase.Length < 8
-            ? LocalNetworkFactory.GenerateCredentials()
-            : new LocalNetworkCredentials(settings.GuestNetworkSsid, settings.GuestNetworkPassphrase);
+        // Manda la zona móvil que ya tiene Windows (los equipos ya la conocen). Lo guardado en Hoply solo se usa si Windows
+        // no tiene ninguna, y solo si tampoco hay nada guardado se inventan unos.
+        _guestCredentials = sharing.ReadSystemCredentials()
+            ?? (string.IsNullOrEmpty(settings.GuestNetworkSsid) || settings.GuestNetworkPassphrase.Length < 8
+                ? LocalNetworkFactory.GenerateCredentials()
+                : new LocalNetworkCredentials(settings.GuestNetworkSsid, settings.GuestNetworkPassphrase));
         _guestSsid = _guestCredentials.Ssid;
         _guestPassphrase = _guestCredentials.Passphrase;
 
