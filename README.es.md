@@ -57,6 +57,7 @@ app en el iPhone, otra en la laptop y un botón de **Conectar**. Sin jailbreak y
 | Para | Archivo |
 |---|---|
 | iPhone (iOS 16 o posterior) | [Hoply.ipa](https://github.com/darrenarauz21/HoplyProxy/releases/latest/download/Hoply.ipa) |
+| Android (10 o posterior) | [Hoply.apk](https://github.com/darrenarauz21/HoplyProxy/releases/latest/download/Hoply.apk) · [guía](Docs/android.md) |
 | Windows 10 y 11 | [Hoply-Desktop-win-x64.zip](https://github.com/darrenarauz21/HoplyProxy/releases/latest/download/Hoply-Desktop-win-x64.zip) |
 | macOS con chip Apple (M1, M2, M3…) | [Hoply-Desktop-osx-arm64.tar.gz](https://github.com/darrenarauz21/HoplyProxy/releases/latest/download/Hoply-Desktop-osx-arm64.tar.gz) |
 | macOS con Intel | [Hoply-Desktop-osx-x64.tar.gz](https://github.com/darrenarauz21/HoplyProxy/releases/latest/download/Hoply-Desktop-osx-x64.tar.gz) |

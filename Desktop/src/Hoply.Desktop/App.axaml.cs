@@ -5,7 +5,9 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Hoply.Desktop.Core.Android;
 using Hoply.Desktop.Core.Connection;
+using Hoply.Desktop.Core.Discovery;
 using Hoply.Desktop.Core.Sharing;
 using Hoply.Desktop.Core.Storage;
 using Hoply.Desktop.Core.SystemProxy;
@@ -28,6 +30,7 @@ public sealed partial class App : Application
         {
             var paths = AppPaths.CreateDefault();
             var usbmux = UsbmuxClient.CreateDefault();
+            var adb = AdbClient.CreateDefault();
             var connection = new PhoneConnection(
                 usbmux,
                 SystemProxyConfiguratorFactory.CreateForCurrentPlatform(),
@@ -35,11 +38,13 @@ public sealed partial class App : Application
                 new ConnectionVerifier(),
                 EnvironmentProxyConfiguratorFactory.CreateForCurrentPlatform(),
                 new ProxyRecoveryStore(paths.EnvironmentRecoveryFile),
-                new PacProxyProbe());
+                new PacProxyProbe(),
+                adb,
+                new GatewayPhoneLocator());
 
             var window = new MainWindow();
             window.DataContext = new MainViewModel(
-                connection, new GuestSharing(LocalNetworkFactory.CreateForCurrentPlatform()), usbmux, new SettingsStore(paths.SettingsFile), window);
+                connection, new GuestSharing(LocalNetworkFactory.CreateForCurrentPlatform()), usbmux, adb, new SettingsStore(paths.SettingsFile), window);
             desktop.MainWindow = window;
 
             CreateTrayIcon(window);

@@ -17,7 +17,8 @@ public sealed class ConnectionOptionsTests
     [Theory]
     [InlineData("192.168.1.20", true)]
     [InlineData(" 10.0.0.5 ", true)]
-    [InlineData("", false)]
+    // Vacío: el teléfono se busca entre las puertas de enlace al conectar.
+    [InlineData("", true)]
     [InlineData("192.168.1", false)]
     [InlineData("1", false)]
     [InlineData("127.0.0.1", false)]

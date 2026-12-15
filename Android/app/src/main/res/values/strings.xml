@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Hoply</string>
+    <string name="app_subtitle">Comparte tus datos móviles sin anclaje</string>
+    <string name="tab_share">Compartir</string>
+    <string name="tab_receive">Recibir</string>
+    <string name="notification_channel">Compartir conexión</string>
+    <string name="notification_sharing_title">Hoply está compartiendo</string>
+    <string name="notification_sharing_text">Los equipos conectados navegan con tus datos móviles.</string>
+    <string name="action_stop">Detener</string>
+    <string name="share_on">Compartiendo</string>
+    <string name="share_off">Sin compartir</string>
+    <string name="share_off_detail">Inicia el proxy para que una laptop u otro teléfono use tus datos móviles.</string>
+    <string name="share_on_detail">El tráfico sale por los datos móviles, aunque el teléfono tenga Wi-Fi.</string>
+    <string name="share_no_cellular">Sin datos móviles: se usa la red actual del teléfono.</string>
+    <string name="share_port_in_use">El puerto %1$d está ocupado. Elige otro.</string>
+    <string name="share_port">Puerto</string>
+    <string name="share_start">Iniciar</string>
+    <string name="share_stop">Detener</string>
+    <string name="share_stats">Equipos conectados: %1$d · Bajada: %2$s · Subida: %3$s</string>
+    <string name="share_laptop_title">Laptop por cable</string>
+    <string name="share_laptop_detail">Conecta el cable y activa el anclaje USB (o la depuración USB). En Hoply Desktop elige USB y pulsa Conectar: encuentra el teléfono y configura el proxy solo.</string>
+    <string name="share_hotspot_title">Zona Wi-Fi de Hoply</string>
+    <string name="share_hotspot_detail">Una red Wi-Fi propia para que otros equipos se unan. No es el anclaje de Android, así que el operador no la limita.</string>
+    <string name="share_hotspot_failed">Android no pudo encender la zona. Apaga el punto de acceso del sistema e inténtalo de nuevo.</string>
+    <string name="share_hotspot_credentials">Red: %1$s\nContraseña: %2$s</string>
+    <string name="share_hotspot_qr">Código QR para unirse a la red</string>
+    <string name="share_hotspot_guests">Otro Android: únete con la cámara y abre Hoply › Recibir. Laptop: Hoply Desktop en Wi-Fi con la IP vacía. Otros equipos: proxy manual con una dirección de abajo.</string>
+    <string name="share_addresses_title">Direcciones del proxy</string>
+    <string name="share_addresses_detail">Para configurar el proxy a mano (HTTP o SOCKS5) en equipos sin Hoply.</string>
+    <string name="kind_usb">USB</string>
+    <string name="kind_hotspot">Zona Wi-Fi</string>
+    <string name="kind_wifi">Wi-Fi</string>
+    <string name="kind_wifi_direct">Wi-Fi Direct</string>
+    <string name="kind_other">Red local</string>
+    <string name="receive_vpn_refused">Hace falta aceptar la conexión de Hoply para recibir internet.</string>
+    <string name="receive_vpn_failed">Android no dejó activar la conexión. Desactiva otra VPN e inténtalo de nuevo.</string>
+    <string name="receive_network_lost">Se perdió la red del otro teléfono.</string>
+    <string name="receive_on">Recibiendo de %1$s</string>
+    <string name="receive_on_detail">Chrome y las apps que usan el proxy del sistema salen por el otro teléfono. Las que lo ignoran siguen por la red normal.</string>
+    <string name="receive_stop">Desconectar</string>
+    <string name="receive_title">Recibir internet de otro teléfono</string>
+    <string name="receive_detail">Únete a la zona Wi-Fi del teléfono que comparte (o a la misma red) y elígelo aquí. No hace falta configurar el proxy.</string>
+    <string name="receive_searching">Buscando…</string>
+    <string name="receive_search_again">Buscar de nuevo</string>
+    <string name="receive_none">No se encontró ningún teléfono con Hoply compartiendo en esta red.</string>
+    <string name="receive_gateway">Zona Wi-Fi (%1$s)</string>
+    <string name="receive_manual_title">Escribir la dirección</string>
+    <string name="receive_manual_host">IP del teléfono que comparte</string>
+    <string name="receive_connect">Conectar</string>
+</resources>
