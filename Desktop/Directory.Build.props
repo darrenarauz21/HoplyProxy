@@ -13,7 +13,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <Product>Hoply Proxy</Product>
   </PropertyGroup>
 </Project>

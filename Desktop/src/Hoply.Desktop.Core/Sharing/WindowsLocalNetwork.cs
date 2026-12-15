@@ -9,8 +9,9 @@ using Windows.Networking.NetworkOperators;
 namespace Hoply.Desktop.Core.Sharing;
 
 /// <summary>
-/// Enciende la zona con cobertura inalámbrica móvil de Windows con el nombre y la contraseña de Hoply, compartiendo la
-/// conexión que Windows usa para internet (el iPhone por cable). Al apagarla deja la zona como estaba configurada.
+/// Enciende la zona con cobertura inalámbrica móvil de Windows igual que el interruptor de Configuración, compartiendo la
+/// conexión que Windows usa para internet. Si la zona ya tiene ese nombre y esa contraseña no se toca su configuración, y
+/// si ya estaba encendida se deja como está; al terminar solo se apaga si la encendió Hoply.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041.0")]
 public sealed class WindowsLocalNetwork : ILocalNetwork
@@ -18,8 +19,8 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
     private const string VirtualAdapterDescription = "Wi-Fi Direct";
 
     private NetworkOperatorTetheringManager? _manager;
-    private NetworkOperatorTetheringAccessPointConfiguration? _previousConfiguration;
     private bool _requested;
+    private bool _turnedOnByHoply;
 
     public bool IsSupported => true;
 
@@ -29,16 +30,28 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
     public async Task TurnOnAsync(LocalNetworkCredentials credentials)
     {
         var manager = CreateManager();
-        if (manager.TetheringOperationalState == TetheringOperationalState.On)
+        var current = manager.GetCurrentAccessPointConfiguration();
+        var changesCredentials = current.Ssid != credentials.Ssid || current.Passphrase != credentials.Passphrase;
+        var isOn = manager.TetheringOperationalState == TetheringOperationalState.On;
+        if (isOn && !changesCredentials)
         {
-            await manager.StopTetheringAsync();
+            // Ya está encendida con esta red: no se corta a los equipos conectados.
+            _manager = manager;
+            _requested = true;
+            return;
         }
 
-        var current = manager.GetCurrentAccessPointConfiguration();
-        _previousConfiguration ??= new NetworkOperatorTetheringAccessPointConfiguration { Ssid = current.Ssid, Passphrase = current.Passphrase };
-        current.Ssid = credentials.Ssid;
-        current.Passphrase = credentials.Passphrase;
-        await manager.ConfigureAccessPointAsync(current);
+        if (changesCredentials)
+        {
+            // El usuario eligió otro nombre o contraseña en Hoply: queda guardado en Windows, como si lo cambiara allí.
+            if (isOn)
+            {
+                await manager.StopTetheringAsync();
+            }
+            current.Ssid = credentials.Ssid;
+            current.Passphrase = credentials.Passphrase;
+            await manager.ConfigureAccessPointAsync(current);
+        }
 
         var result = await manager.StartTetheringAsync();
         if (result.Status != TetheringOperationStatus.Success)
@@ -47,6 +60,7 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
         }
         _manager = manager;
         _requested = true;
+        _turnedOnByHoply = true;
     }
 
     public async Task TurnOffAsync()
@@ -57,19 +71,13 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
             return;
         }
         _manager = null;
+        var turnedOnByHoply = _turnedOnByHoply;
+        _turnedOnByHoply = false;
         try
         {
-            if (manager.TetheringOperationalState != TetheringOperationalState.Off)
+            if (turnedOnByHoply && manager.TetheringOperationalState != TetheringOperationalState.Off)
             {
                 await manager.StopTetheringAsync();
-            }
-            if (_previousConfiguration is { } previous)
-            {
-                var configuration = manager.GetCurrentAccessPointConfiguration();
-                configuration.Ssid = previous.Ssid;
-                configuration.Passphrase = previous.Passphrase;
-                await manager.ConfigureAccessPointAsync(configuration);
-                _previousConfiguration = null;
             }
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
@@ -122,7 +130,7 @@ public sealed class WindowsLocalNetwork : ILocalNetwork
             {
             }
         }
-        throw new LocalNetworkException("Windows no encuentra una conexión que se pueda compartir. Conecta primero el iPhone.");
+        throw new LocalNetworkException("Windows no encuentra una conexión que se pueda compartir. Enciende Compartir Internet en el iPhone.");
     }
 
     private static bool IsLinkLocal(IPAddress address)

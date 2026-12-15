@@ -7,7 +7,7 @@ public sealed record LocalNetworkCredentials(string Ssid, string Passphrase);
 
 /// <summary>
 /// Red Wi-Fi propia de la laptop para compartir la conexión con otros equipos. En Windows es la zona con cobertura
-/// inalámbrica móvil del sistema, con el nombre y la contraseña de Hoply.
+/// inalámbrica móvil del sistema, con el nombre y la contraseña que ya tiene configurados.
 /// </summary>
 public interface ILocalNetwork : IDisposable
 {
